@@ -18,6 +18,22 @@ I wanted something **much lighter and vanilla friendly**: no app, no battery, no
 
 Open the game's own WAiNK scanner and hold **WAiNK IT** (**R1 / RB**) on something. Once it is identified, its hacks join the game's own list. No new app, no extra screen.
 
+## Keyboard and mouse
+
+*Added in this fork (2.0.29-tx.1). Tested against a simulated game (`tests/`), not played yet.*
+
+The mod listens to the game's own actions, so it follows the keys you have set. With the usual keys:
+
+| What | Keys |
+|---|---|
+| Open WAiNK | hold the phone key (Up arrow or middle mouse button) |
+| Scan | hold **Q** |
+| Pick a hack | the key shown on its line, or **1**, **2**, **3** |
+| Put WAiNK away, leave a camera, stop hacking | **Backspace**, or the key shown |
+| Look around through a camera | **I J K L** |
+| Zoom a camera | **W S** |
+| Remote drive | **W A S D** |
+
 ## What you can hack
 
 | Target | Hacks |
@@ -37,13 +53,13 @@ Open the game's own WAiNK scanner and hold **WAiNK IT** (**R1 / RB**) on somethi
 - GTA VI **1.0.2.1**. Other versions are not supported.
 - [VISE](https://github.com/letilav0/VISE). Developed with a lightly modified 0.9.5, and not tested yet with the standard version.
 - Linux with **PengVIn**. For Windows, see below.
-- A controller. On Linux, WAiNK then closes by itself when you access a camera or a dashcam.
+- A controller, or keyboard and mouse (see below). With a controller on Linux, WAiNK closes by itself when you access a camera or a dashcam.
 
 ## Install
 
 ### Linux (PengVIn)
 
-1. Download `waink-it-2.0-v2.0.29-pengvin.zip` from the **Releases** page.
+1. Download `waink-it-2.0-v2.0.29-tx.1-pengvin.zip` from the **Releases** page.
 2. Extract the `waink_it_2` folder into PengVIn's `mods` folder, usually `~/.local/share/PengVIn/mods`.
 3. Turn on VISE and WAiNK IT 2.0 in PengVIn, then restart the game.
 
@@ -56,7 +72,7 @@ Do not run it together with Patchbay.
 - After **Access camera** or **Access dashcam**, press **Circle / B** yourself to put WAiNK away. If you do not, the picture comes up after about 4 seconds anyway.
 - The game's card for a scooter may flash up for a moment at the end of a scan.
 
-1. Download `waink-it-2.0-v2.0.29-vise-scripts.zip` from the **Releases** page.
+1. Download `waink-it-2.0-v2.0.29-tx.1-vise-scripts.zip` from the **Releases** page.
 2. Extract it into the folder that already holds VISE's `scripts` folder, and let the folders merge.
 
 If you try it, please open an issue to say how it went.

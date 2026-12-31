@@ -1,0 +1,110 @@
+local T = require("vise_test")
+
+-- Keyboard and mouse only: no controller is ever plugged in.
+local CAR = 7
+
+local function world()
+    T.reset()
+    T.fake("PLAYER::PLAYER_PED_ID", "h", 1)
+    T.fake("ENTITY::DOES_ENTITY_EXIST", "b", true)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 0, 10, 0)
+    T.fake("ENTITY::GET_ENTITY_MODEL", "u64", 1234)
+    T.fake("VEHICLE::IS_THIS_MODEL_A_CAR", "b", true)
+    T.fake("CAMERA::GET_GAMEPLAY_CAM_COORD", "v3", 0, 0, 0)
+    T.fake("CAMERA::GET_GAMEPLAY_CAM_ROT", "v3", 0, 0, 0)
+    T.fake("CAMERA::CREATE_CAMERA_WITH_PARAMS", "i32", 5)
+    T.fake("HUD::_UI_PROMPT_REGISTER_BEGIN", "i32", 9)
+    T.fake("HUD::_UI_PROMPT_IS_VALID", "b", true)
+    T.fake("VISE::_SET_TEXT_LABEL", "b", true)
+    -- the car you just got out of
+    T.fake("PED::GET_VEHICLE_PED_IS_USING", "h", CAR)
+    T.wait(1000)
+    T.fake("PED::GET_VEHICLE_PED_IS_USING", "h", 0)
+    T.wait(200)
+end
+
+local function since(text: string): () -> number
+    local before = T.log_count(text)
+    return function(): number return T.log_count(text) - before end
+end
+
+local function open_waink()
+    T.fake("PAD::IS_CONTROL_JUST_PRESSED", "b", true) -- INPUT_PHONE held
+    T.wait(450)
+    T.fake("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK", "b", true)
+    T.fake("PAD::IS_CONTROL_JUST_PRESSED", "b", false)
+    T.wait(1500)
+end
+
+local function identify()
+    local found = since("identified: car")
+    T.hold("Q")
+    T.wait(900)
+    T.release("Q")
+    T.wait(100)
+    T.equal(found(), 1)
+end
+
+local function put_away()
+    T.fake("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK", "b", false)
+    T.wait(4500)
+end
+
+T.test("a short press of the phone key does not open the scanner", function()
+    world()
+    T.fake("PAD::IS_CONTROL_JUST_PRESSED", "b", true)
+    T.wait(150)
+    T.fake("PAD::IS_CONTROL_JUST_PRESSED", "b", false)
+    T.wait(300)
+    local found = since("identified: car")
+    T.hold("Q")
+    T.wait(1200)
+    T.release("Q")
+    T.equal(found(), 0)
+end)
+
+T.test("phone key, Q and a number: the dashcam, and Backspace leaves it", function()
+    world()
+    open_waink()
+    identify()
+    local opened = since("opened for watch")
+    T.press("3")
+    T.wait(200)
+    put_away()
+    T.equal(opened(), 1)
+    local before = T.call_count("CAMERA::DESTROY_CAM")
+    T.press("BACKSPACE")
+    T.wait(200)
+    T.equal(T.call_count("CAMERA::DESTROY_CAM"), before + 1)
+end)
+
+T.test("Q let go early identifies nothing", function()
+    world()
+    T.reload("waink_it_2")
+    world()
+    open_waink()
+    local found = since("identified: car")
+    T.hold("Q")
+    T.wait(300)
+    T.release("Q")
+    T.wait(600)
+    T.equal(found(), 0)
+    put_away()
+end)
+
+T.test("the key a line shows picks it, once", function()
+    world()
+    T.reload("waink_it_2")
+    world()
+    T.fake("VEHICLE::IS_THIS_MODEL_A_CAR", "b", true)
+    open_waink()
+    identify()
+    T.wait(300)
+    local before = T.call_count("VEHICLE::START_VEHICLE_ALARM")
+    T.fake("HUD::_UI_PROMPT_IS_JUST_PRESSED", "b", true)
+    T.wait(100)
+    T.fake("HUD::_UI_PROMPT_IS_JUST_PRESSED", "b", false)
+    T.wait(500)
+    T.equal(T.call_count("VEHICLE::START_VEHICLE_ALARM"), before + 1)
+    put_away()
+end)

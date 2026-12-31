@@ -734,6 +734,7 @@ local function open_cam(mode, x, y, z, pitch, yaw)
 	if S.waink then S.phone_away() end
 	S.lens(mode)
 	log("camera " .. tostring(cam) .. " opened for " .. mode)
+	S.hint(mode)
 	freeze_player(true)
 	return true
 end
@@ -768,6 +769,8 @@ do
 	if ctl.input == all then all.start({ call = call, log = log, busy = function() return S.deck or S.scanning or S.puzzle ~= nil end })
 	else log("controllers: none, lib/patchbay_pads.luau is missing or another version. Copy the whole lib folder") end
 end
+ctl.any = require("waink_keys") -- the keyboard
+ctl.any.start({ S = S, ctl = ctl, KEY = KEY, call = call, log = log })
 ctl.BUTTONS = { "A", "B", "X", "Y", "LB", "RB", "LS", "RS", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT" }
 ctl.PS = { A = "Cross", B = "Circle", X = "Square", Y = "Triangle", LB = "L1", RB = "R1", LS = "L3", RS = "R3", LT = "L2", RT = "R2" }
 -- How the scanner is opened: what is held, what is pressed. The first always works, whichever is set.
@@ -845,6 +848,7 @@ ctl.update = function(dt)
 		ctl.now[b] = down
 	end
 	if fresh then ctl.pad, ctl.kind_at = true, 0 elseif new and S.clock - ctl.pressed_at > 0.25 then ctl.pad = false end
+	ctl.any.tick()
 end
 
 -- A stick or trigger, 0 while the keyboard is in use.
@@ -917,7 +921,7 @@ local function run_camera(dt)
 		ctl.after = 0.3
 		return kite.home()
 	end
-	if (ctl.key(KEY.leave) or (ctl.hit("B") and not ctl.scan)) and not S.deck then
+	if (ctl.key(KEY.leave) or ctl.any.edge.B and not ctl.scan) and not S.deck then
 		ctl.after = 0.3
 		close_cam()
 		return
@@ -4594,7 +4598,7 @@ local function run_scan(dt)
 	ctl.offer = {}
 	near.cams()
 	S.scan_timer = S.scan_timer - dt
-	if S.scan_timer <= 0 or ctl.edge.RB then
+	if S.scan_timer <= 0 or ctl.any.edge.RB then
 		S.scan_timer = 0.15
 		find_targets()
 		for _, t in ipairs(S.targets) do
@@ -4603,7 +4607,7 @@ local function run_scan(dt)
 	end
 	local best = S.targets[1]
 	if best ~= nil then ctl.last_best, ctl.last_at = best, S.clock end
-	if ctl.edge.RB then
+	if ctl.any.edge.RB then
 		local t = best or (ctl.last_best ~= nil and S.clock - ctl.last_at < 0.5 and exists(ctl.last_best.ent) and ctl.last_best or nil)
 		if t ~= nil and not ctl.on_it(t) then t = nil end
 		if t ~= nil then
@@ -4623,7 +4627,7 @@ local function run_scan(dt)
 		local there = false
 		for _, t in ipairs(S.targets) do there = there or t.ent == scan.t.ent end
 		scan.gone = there and 0 or scan.gone + dt -- somebody who walks is lost for a moment now and then
-		if not ctl.now.RB or scan.gone > 0.5 or not exists(scan.t.ent) then
+		if not ctl.any.now.RB or scan.gone > 0.5 or not exists(scan.t.ent) then
 			log("scan: " .. scan.t.kind .. " let go after " .. math.floor(scan.held * 100) / 100 .. " s, " .. (scan.gone <= 0.5 and "button" or "out of sight"))
 			ctl.scanned = nil
 			ctl.snd.hush()
@@ -4693,7 +4697,7 @@ local function run_scan(dt)
 	for i, l in pairs(t.shown) do ctl.offer[i] = l end
 	for i, b in ipairs(ctl.SLOTS) do
 		local l = ctl.offer[i]
-		if l ~= nil and l.on and (ctl.edge[b] or vise.input.just_pressed(DIGITS[i])) then
+		if l ~= nil and l.on and ctl.any.picked(b, ctl.line) then
 			if l.h.view then S.leave = { t = t, h = l.h, at = S.clock, asked = -9, go = hack_target } else hack_target(t, l.h) end
 			l.on = false
 			return
@@ -4747,10 +4751,10 @@ ctl.HANDS = { vise.joaat("INPUT_JUMP"), vise.joaat("INPUT_SPRINT"), vise.joaat("
 -- say that it is, until it is closed with a button.
 ctl.waink = function(dt)
 	local me = player()
-	ctl.up_for = me ~= nil and ctl.now.DPAD_UP == true and not ctl.now.LB and not ctl.now.RB and ctl.up_for + dt or 0
+	ctl.up_for = me ~= nil and ctl.any.now.UP and not ctl.now.LB and not ctl.now.RB and ctl.up_for + dt or 0
 	local ok, on = call("PED::IS_PED_RUNNING_MOBILE_PHONE_TASK", "h,b->b", me, true)
 	on = ok and on == true
-	if S.waink and ctl.edge.B then ctl.hidden = S.clock + 1.2 end -- BACK: the lines go with it
+	if S.waink and ctl.any.edge.B then ctl.hidden = S.clock + 1.2 end -- BACK: the lines go with it
 	if not S.waink then
 		if ctl.up_for > 0.35 and S.mode == nil and not S.deck and S.job == nil and my_car() == nil and not ctl.scan then
 			S.waink, ctl.waink_at, ctl.waink_seen, ctl.waink_gone, ctl.hidden = true, S.clock, false, 0, 0
@@ -4764,7 +4768,7 @@ ctl.waink = function(dt)
 		log("WAiNK: phone in use " .. tostring(on) .. ", phone open " .. tostring(phone_open()))
 	end
 	local gone = age > 1.5 and (ctl.waink_seen and ctl.waink_gone > 0.5 or not ctl.waink_seen and (ctl.edge.DPAD_DOWN == true or age > 45))
-	if gone or (ctl.edge.B and not ctl.waink_seen) or S.mode ~= nil or S.deck or S.job ~= nil or my_car() ~= nil then
+	if gone or (ctl.any.edge.B and not ctl.waink_seen) or S.mode ~= nil or S.deck or S.job ~= nil or my_car() ~= nil then
 		S.waink, ctl.waink_told, ctl.after = false, false, 0.3
 		ctl.put_away()
 	end
@@ -4777,7 +4781,7 @@ ctl.tend_job = function(dt)
 	if job == nil then return end
 	local x, y = coords(player())
 	local off = x == nil or (x - job.x) * (x - job.x) + (y - job.y) * (y - job.y) > 3 * 3
-	if off or ctl.hit("B") or ctl.key(KEY.leave) then
+	if off or ctl.any.edge.B or ctl.key(KEY.leave) then
 		S.job, ctl.after = nil, 0.3
 		lock.sound("bad")
 		return job.lost()
@@ -4818,6 +4822,7 @@ do
 		elseif S.mode ~= nil then out = { { "B", "Exit" } } end
 		return out
 	end
+	ctl.line = function(b) return ok and lines[b] ~= nil and Liste.pressee(lines[b].id) end
 	ctl.lines = function(dt)
 		if not ok then return end
 		Liste.tick(dt)
